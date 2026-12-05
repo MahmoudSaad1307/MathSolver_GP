@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTeacherAuth } from '@/hooks/useTeacherAuth';
 import { apiRequest } from '@/lib/api';
 import type { TopicDetail } from '@/types/content';
+import type { TeacherUsageResponse } from '@/types/analytics';
 import type { TeacherStudentRow } from '@/types/review';
 import type { CohortListItem } from '@/types/student';
 
@@ -36,6 +37,16 @@ export default function TeacherDashboardHome() {
     enabled: Boolean(meQuery.data?.teacher),
   });
 
+  const usageQuery = useQuery({
+    queryKey: ['teacher', 'usage-badge'],
+    queryFn: () =>
+      apiRequest<TeacherUsageResponse>('/usage?days=1', {
+        retryRefresh: true,
+      }),
+    enabled: Boolean(meQuery.data?.teacher),
+    retry: false,
+  });
+
   if (meQuery.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
@@ -53,6 +64,11 @@ export default function TeacherDashboardHome() {
   const cohortsCount = cohortsQuery.data?.cohorts.length ?? null;
   const studentsList = studentsQuery.data?.students ?? [];
   const pendingReviewsCount = studentsList.reduce((acc, s) => acc + s.pendingReviewCount, 0);
+  const usageData = usageQuery.data;
+  const usageCapPct =
+    usageData && usageData.dailyCapUsd > 0
+      ? Math.min(100, Math.round((usageData.todayCostUsd / usageData.dailyCapUsd) * 100))
+      : 0;
 
   return (
     <TeacherShell teacherName={teacher.displayName}>
@@ -167,10 +183,29 @@ export default function TeacherDashboardHome() {
           <Link to="/teacher/usage" className="group block rounded-xl transition hover:shadow-md">
             <Card className="h-full border-slate-200 transition-colors group-hover:border-brand-400">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Coins className="h-5 w-5 text-slate-600" />
-                  <span>{t('teacher.nav.usage')}</span>
-                </CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2">
+                    <Coins className="h-5 w-5 text-slate-600" />
+                    <span>{t('teacher.nav.usage')}</span>
+                  </CardTitle>
+                  {usageData &&
+                    typeof usageData.todayCostUsd === 'number' &&
+                    typeof usageData.dailyCapUsd === 'number' && (
+                      <Badge
+                        tone={
+                          usageData.capRemainingUsd <= 0
+                            ? 'danger'
+                            : usageCapPct >= 80
+                              ? 'warning'
+                              : 'success'
+                        }
+                        dir="ltr"
+                      >
+                        ${usageData.todayCostUsd.toFixed(2)} / ${usageData.dailyCapUsd.toFixed(2)} (
+                        {usageCapPct}%)
+                      </Badge>
+                    )}
+                </div>
                 <CardDescription>{t('usage.subtitle')}</CardDescription>
               </CardHeader>
             </Card>

@@ -413,7 +413,13 @@
     "breakdownTable": "Usage by Provider & Model",
     "recentTable": "Recent AI Calls",
     "emptyState": "No AI grading calls recorded in this window.",
-    "capReachedBanner": "The daily AI budget cap has been reached. New essay submissions will be routed to the manual review queue until the daily limit resets."
+    "capReachedBanner": "The daily AI budget cap has been reached. New essay submissions will be routed to the manual review queue until the daily limit resets.",
+    "quotaReachedBanner": "The most recent AI provider call hit a model quota / rate limit (HTTP 429). Please wait a moment before retrying or check your API key quota.",
+    "limitLabel": "AI Limit",
+    "limitOk": "OK",
+    "limitNearCap": "Near Cap",
+    "limitCapReached": "Daily Cap Reached",
+    "limitQuotaReached": "Quota Reached (429)"
   },
   "errors": {
     "network": "Could not connect to server. Please check your connection.",

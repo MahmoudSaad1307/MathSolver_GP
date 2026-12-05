@@ -43,6 +43,11 @@ export default function UsagePage() {
     data && data.dailyCapUsd > 0
       ? Math.min(100, Math.round((data.todayCostUsd / data.dailyCapUsd) * 100))
       : 0;
+  const latestFailedQuota = Boolean(
+    data?.recentCalls?.[0] &&
+    !data.recentCalls[0].success &&
+    data.recentCalls[0].errorCode === 'AI_QUOTA_EXCEEDED',
+  );
 
   return (
     <TeacherShell teacherName={meQuery.data.teacher.displayName}>
@@ -77,12 +82,29 @@ export default function UsagePage() {
         {data && (
           <>
             {data.capRemainingUsd <= 0 && (
-              <Alert tone="warning">{t('usage.capReachedBanner')}</Alert>
+              <Alert tone="danger">{t('usage.capReachedBanner')}</Alert>
             )}
+            {latestFailedQuota && <Alert tone="warning">{t('usage.quotaReachedBanner')}</Alert>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <Card>
                 <CardHeader className="pb-2">
-                  <CardDescription>{t('usage.dailyCap')}</CardDescription>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardDescription>{t('usage.dailyCap')}</CardDescription>
+                    <Badge
+                      tone={
+                        data.capRemainingUsd <= 0
+                          ? 'danger'
+                          : latestFailedQuota
+                            ? 'danger'
+                            : capPct >= 80
+                              ? 'warning'
+                              : 'success'
+                      }
+                      dir="ltr"
+                    >
+                      {capPct}%
+                    </Badge>
+                  </div>
                   <CardTitle className="font-mono text-xl" dir="ltr">
                     ${data.todayCostUsd.toFixed(4)} / ${data.dailyCapUsd.toFixed(2)}
                   </CardTitle>

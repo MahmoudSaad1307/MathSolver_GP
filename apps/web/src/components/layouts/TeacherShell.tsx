@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BookOpen,
   BarChart3,
   CheckSquare,
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { apiRequest } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/store/uiStore';
+import type { TeacherUsageResponse } from '@/types/analytics';
 
 interface TeacherShellProps {
   teacherName: string;
@@ -37,6 +39,41 @@ export function TeacherShell({ teacherName, children }: TeacherShellProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { locale, setLocale, sidebarOpen, setSidebarOpen, toggleSidebar } = useUiStore();
+
+  const [usageData, setUsageData] = React.useState<TeacherUsageResponse | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void apiRequest<TeacherUsageResponse>('/usage?days=1', {
+      retryRefresh: true,
+    })
+      .then((res) => {
+        if (
+          active &&
+          res &&
+          typeof res.todayCostUsd === 'number' &&
+          typeof res.dailyCapUsd === 'number'
+        ) {
+          setUsageData(res);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const capPct =
+    usageData && usageData.dailyCapUsd > 0
+      ? Math.min(100, Math.round((usageData.todayCostUsd / usageData.dailyCapUsd) * 100))
+      : 0;
+  const isCapReached = Boolean(usageData && usageData.capRemainingUsd <= 0);
+  const latestFailedQuota = Boolean(
+    usageData?.recentCalls?.[0] &&
+    !usageData.recentCalls[0].success &&
+    usageData.recentCalls[0].errorCode === 'AI_QUOTA_EXCEEDED',
+  );
+  const isNearCap = !isCapReached && !latestFailedQuota && capPct >= 80;
 
   const handleLogout = async () => {
     await apiRequest('/auth/teacher/logout', { method: 'POST' }).catch(() => undefined);
@@ -131,6 +168,36 @@ export function TeacherShell({ teacherName, children }: TeacherShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {usageData && (
+              <Link
+                to="/teacher/usage"
+                title={t('usage.dailyCap')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+                  isCapReached || latestFailedQuota
+                    ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
+                    : isNearCap
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
+                )}
+              >
+                {isCapReached || latestFailedQuota || isNearCap ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <Coins className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span className="hidden sm:inline">{t('usage.limitLabel')}:</span>
+                <span className="font-mono" dir="ltr">
+                  ${usageData.todayCostUsd.toFixed(2)} / ${usageData.dailyCapUsd.toFixed(2)} (
+                  {capPct}%)
+                </span>
+                {latestFailedQuota ? (
+                  <span className="hidden md:inline">· {t('usage.limitQuotaReached')}</span>
+                ) : isCapReached ? (
+                  <span className="hidden md:inline">· {t('usage.limitCapReached')}</span>
+                ) : null}
+              </Link>
+            )}
             <Button
               variant="outline"
               size="sm"
