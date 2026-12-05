@@ -254,6 +254,16 @@ export class PdfImportService {
       await assertOwnedTopicExists(this.prisma, input.topicId, input.ownerId);
     }
 
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dailyAgg = await this.prisma.aiUsage.aggregate({
+      where: { createdAt: { gte: dayStart } },
+      _sum: { costUsd: true },
+    });
+    if ((dailyAgg._sum.costUsd ?? 0) >= this.env.AI_DAILY_CAP_USD) {
+      throw new AppError('AI_CAP_EXCEEDED');
+    }
+
     const jobId = crypto.randomUUID();
     let prePdfKey: string | null = null;
     let postPdfKey: string | null = null;
@@ -425,13 +435,23 @@ export class PdfImportService {
         },
       });
     } catch (err) {
-      const errorCode =
-        err instanceof AiServiceHttpError
+      const isQuotaError =
+        err instanceof AiServiceHttpError &&
+        (err.status === 429 ||
+          err.code === 'AI_QUOTA_EXCEEDED' ||
+          /429|quota|resource_exhausted|rate.?limit/i.test(err.message));
+      const errorCode = isQuotaError
+        ? 'AI_QUOTA_EXCEEDED'
+        : err instanceof AiServiceHttpError
           ? err.code
           : err instanceof AppError
             ? err.code
             : 'PDF_EXTRACTION_FAILED';
-      const errorMessage = err instanceof Error ? err.message : 'PDF extraction failed';
+      const errorMessage = isQuotaError
+        ? 'AI model quota / rate limit reached (HTTP 429). Please wait a moment and try again, or check your API key quota.'
+        : err instanceof Error
+          ? err.message
+          : 'PDF extraction failed';
 
       await this.prisma.aiUsage
         .create({

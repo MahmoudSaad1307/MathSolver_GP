@@ -16,6 +16,7 @@ from app.providers.base import (
     CircuitBreaker,
     LLMProvider,
     PayloadTooLargeError,
+    ProviderQuotaError,
     ProviderRequestError,
     ProviderUpstreamError,
     RawProviderCall,
@@ -163,11 +164,13 @@ class GroqProvider(LLMProvider):
         except groq.APIStatusError as exc:
             if exc.status_code == 413:
                 raise PayloadTooLargeError(f"Groq HTTP {exc.status_code}: {exc}") from exc
-            if exc.status_code >= 500 or exc.status_code == 429:
-                if exc.status_code == 429:
-                    wait_s = _extract_retry_wait_seconds(exc)
-                    if wait_s > 0:
-                        await asyncio.sleep(wait_s)
+            if exc.status_code == 429:
+                wait_s = _extract_retry_wait_seconds(exc)
+                if wait_s > 0:
+                    await asyncio.sleep(wait_s)
+                self._breaker.record_failure()
+                raise ProviderQuotaError(f"Groq HTTP 429 (quota exceeded): {exc}") from exc
+            if exc.status_code >= 500:
                 self._breaker.record_failure()
                 raise ProviderUpstreamError(f"Groq HTTP {exc.status_code}: {exc}") from exc
             raise ProviderRequestError(f"Groq HTTP {exc.status_code}: {exc}") from exc

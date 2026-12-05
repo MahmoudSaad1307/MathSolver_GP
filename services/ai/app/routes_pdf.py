@@ -8,7 +8,12 @@ from app.config import Settings, get_settings
 from app.pipeline.pdf_extractor import extract_exam_pdfs
 from app.pipeline.pdf_preprocess import PdfValidationError
 from app.providers import get_provider_cached, get_secondary_provider_cached
-from app.providers.base import CircuitOpenError, ProviderRequestError, ProviderUpstreamError
+from app.providers.base import (
+    CircuitOpenError,
+    ProviderQuotaError,
+    ProviderRequestError,
+    ProviderUpstreamError,
+)
 from app.schemas_pdf import ExtractExamPdfRequest, ExtractExamPdfResponse
 from app.security import require_internal_key
 
@@ -61,6 +66,11 @@ async def extract_exam_pdf_route(
         raise HTTPException(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": exc.message},
+        ) from exc
+    except ProviderQuotaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "AI_QUOTA_EXCEEDED", "message": str(exc)},
         ) from exc
     except (ProviderUpstreamError, ProviderRequestError, CircuitOpenError) as exc:
         raise HTTPException(

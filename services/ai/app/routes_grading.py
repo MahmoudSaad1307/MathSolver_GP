@@ -8,7 +8,12 @@ from app.cache import GradeResultCache
 from app.config import Settings, get_settings
 from app.pipeline.service import GradingPipelineService
 from app.providers import get_provider_cached
-from app.providers.base import CircuitOpenError, ProviderRequestError, ProviderUpstreamError
+from app.providers.base import (
+    CircuitOpenError,
+    ProviderQuotaError,
+    ProviderRequestError,
+    ProviderUpstreamError,
+)
 from app.schemas import (
     GradeEssayRequest,
     GradeEssayResponse,
@@ -56,6 +61,11 @@ async def transcribe_endpoint(
         pipeline = get_grading_pipeline(settings)
         result, _, _, _ = await pipeline.transcribe_only(payload)
         return result
+    except ProviderQuotaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "AI_QUOTA_EXCEEDED", "message": str(exc)},
+        ) from exc
     except CircuitOpenError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -76,6 +86,11 @@ async def grade_essay_endpoint(
     try:
         pipeline = get_grading_pipeline(settings)
         return await pipeline.grade_essay(payload)
+    except ProviderQuotaError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "AI_QUOTA_EXCEEDED", "message": str(exc)},
+        ) from exc
     except CircuitOpenError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

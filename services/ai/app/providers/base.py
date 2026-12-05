@@ -63,6 +63,10 @@ class ProviderUpstreamError(RuntimeError):
     """Transient upstream provider error eligible for circuit-breaking and retry."""
 
 
+class ProviderQuotaError(ProviderUpstreamError):
+    """Upstream AI provider quota or rate limit exceeded (HTTP 429 / RESOURCE_EXHAUSTED)."""
+
+
 class ProviderRequestError(RuntimeError):
     """Non-retryable upstream request, model availability, or schema parse error."""
 

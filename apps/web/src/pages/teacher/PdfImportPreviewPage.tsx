@@ -264,8 +264,32 @@ export default function PdfImportPreviewPage() {
 
         {job && job.status === 'FAILED' && (
           <Alert tone="danger">
-            <div className="font-bold">{t('pdfImport.failedTitle')}</div>
-            <div className="mt-1 text-sm">{job.errorMessage ?? job.errorCode}</div>
+            <div className="font-bold">
+              {job.errorCode === 'AI_QUOTA_EXCEEDED'
+                ? t('errors.aiQuotaTitle')
+                : job.errorCode === 'AI_CAP_EXCEEDED'
+                  ? t('errors.aiCapTitle')
+                  : t('pdfImport.failedTitle')}
+            </div>
+            <div className="mt-1 text-sm">
+              {job.errorCode === 'AI_QUOTA_EXCEEDED'
+                ? t('errors.aiQuotaDesc')
+                : job.errorCode === 'AI_CAP_EXCEEDED'
+                  ? t('errors.aiCapDesc')
+                  : job.errorCode === 'AI_CIRCUIT_OPEN'
+                    ? t('errors.aiCircuitDesc')
+                    : (job.errorMessage ?? job.errorCode)}
+            </div>
+            {(job.errorCode === 'AI_QUOTA_EXCEEDED' || job.errorCode === 'AI_CAP_EXCEEDED') && (
+              <div className="mt-2">
+                <Link
+                  to="/teacher/usage"
+                  className="text-xs font-semibold underline hover:opacity-80"
+                >
+                  {t('errors.checkUsageLink')}
+                </Link>
+              </div>
+            )}
           </Alert>
         )}
 

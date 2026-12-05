@@ -808,6 +808,16 @@ export class ReviewService {
       });
     }
 
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dailyAgg = await this.prisma.aiUsage.aggregate({
+      where: { createdAt: { gte: dayStart } },
+      _sum: { costUsd: true },
+    });
+    if ((dailyAgg._sum.costUsd ?? 0) >= this.env.AI_DAILY_CAP_USD) {
+      throw new AppError('AI_CAP_EXCEEDED');
+    }
+
     await this.prisma.attempt.update({
       where: { id: ctx.attempt.id },
       data: { status: 'GRADING' },

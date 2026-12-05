@@ -11,6 +11,7 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from app.providers.base import (
     CircuitBreaker,
     LLMProvider,
+    ProviderQuotaError,
     ProviderRequestError,
     ProviderUpstreamError,
     RawProviderCall,
@@ -190,7 +191,10 @@ class GeminiProvider(LLMProvider):
                 last_upstream_err = f"Gemini HTTP {resp.status_code}: {resp.text[:300]}"
                 continue
 
-            if resp.status_code >= 500 or resp.status_code == 429:
+            if resp.status_code == 429:
+                self._breaker.record_failure()
+                raise ProviderQuotaError(f"Gemini HTTP 429 (quota exceeded): {resp.text[:300]}")
+            if resp.status_code >= 500:
                 self._breaker.record_failure()
                 raise ProviderUpstreamError(f"Gemini HTTP {resp.status_code}: {resp.text[:300]}")
             if resp.status_code >= 400:

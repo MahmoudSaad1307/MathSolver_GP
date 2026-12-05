@@ -7,7 +7,7 @@ import type { ReviewReason, ScoreSource } from '@mathlens/shared';
 import type { AppEnv } from '../config/env.js';
 import type { Logger } from '../lib/logger.js';
 import { aiCostCounter, gradingErrorCounter, gradingLatencyHistogram } from '../lib/metrics.js';
-import type { AiCriterionScore, AiServiceClient } from './aiClient.js';
+import { AiServiceHttpError, type AiCriterionScore, type AiServiceClient } from './aiClient.js';
 import type { EssayGradingJobPayload } from './gradingDispatcher.js';
 import type { StorageAdapter } from './storage/index.js';
 
@@ -394,9 +394,18 @@ export class GradingOrchestrator {
 
       return saved;
     } catch (err) {
-      const code = err instanceof Error ? err.name : 'AI_CALL_FAILED';
+      const isQuotaError =
+        err instanceof AiServiceHttpError &&
+        (err.status === 429 ||
+          err.code === 'AI_QUOTA_EXCEEDED' ||
+          /429|quota|resource_exhausted|rate.?limit/i.test(err.message));
+      const code = isQuotaError
+        ? 'AI_QUOTA_EXCEEDED'
+        : err instanceof Error
+          ? err.name
+          : 'AI_CALL_FAILED';
       gradingErrorCounter.inc({ code });
-      this.logger.error({ err, answerId, attemptId }, 'AI grading call failed');
+      this.logger.error({ err, answerId, attemptId, isQuotaError }, 'AI grading call failed');
 
       await this.prisma.aiUsage.create({
         data: {
@@ -409,9 +418,27 @@ export class GradingOrchestrator {
           costUsd: 0,
           latencyMs: Date.now() - startMs,
           success: false,
-          errorCode: err instanceof Error ? err.message.slice(0, 120) : 'UNKNOWN',
+          errorCode: isQuotaError
+            ? 'AI_QUOTA_EXCEEDED'
+            : err instanceof Error
+              ? err.message.slice(0, 120)
+              : 'UNKNOWN',
         },
       });
+
+      if (isQuotaError) {
+        return this.persistFallbackResult({
+          answerId,
+          attemptId,
+          version: nextVersion,
+          rubricVersion: answer.question.modelAnswer.rubricVersion,
+          criteria: answer.question.rubricCriteria,
+          reason: 'AI_SERVICE_FAILED',
+          explanationAr:
+            'تم الوصول إلى الحد الأقصى لحصة نموذج الذكاء الاصطناعي (Quota) حالياً؛ تم تحويل الإجابة للمراجعة اليدوية من المعلم.',
+          errorCode: 'AI_QUOTA_EXCEEDED',
+        });
+      }
 
       throw err;
     }

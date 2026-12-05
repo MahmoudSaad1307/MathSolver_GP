@@ -28,6 +28,7 @@ export const ErrorCodeSchema = z.enum([
   'PDF_EXTRACTION_FAILED',
   'AI_UNAVAILABLE',
   'AI_CAP_EXCEEDED',
+  'AI_QUOTA_EXCEEDED',
   'INTERNAL_ERROR',
 ]);
 
@@ -169,8 +170,17 @@ export const ERROR_CATALOG: Record<
   },
   AI_CAP_EXCEEDED: {
     status: 429,
-    message_ar: 'تم تجاوز الحد اليومي لخدمة التصحيح الآلي.',
-    message_en: 'Daily AI usage cap exceeded.',
+    message_ar:
+      'تم بلوغ الحد اليومي المسموح به لاستخدام الذكاء الاصطناعي على المنصة. يرجى المحاولة غداً أو المراجعة يدوياً.',
+    message_en:
+      'Daily AI usage budget cap has been reached on the platform. Please try again tomorrow or review manually.',
+  },
+  AI_QUOTA_EXCEEDED: {
+    status: 429,
+    message_ar:
+      'تم الوصول إلى الحد الأقصى لحصة نموذج الذكاء الاصطناعي (Quota) حالياً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى أو التحقق من رصيد مفتاح الـ API.',
+    message_en:
+      'AI model quota / rate limit has been reached. Please wait a moment and try again, or check your API key quota.',
   },
   INTERNAL_ERROR: {
     status: 500,

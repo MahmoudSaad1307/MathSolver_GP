@@ -76,6 +76,9 @@ export default function UsagePage() {
 
         {data && (
           <>
+            {data.capRemainingUsd <= 0 && (
+              <Alert tone="warning">{t('usage.capReachedBanner')}</Alert>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <Card>
                 <CardHeader className="pb-2">

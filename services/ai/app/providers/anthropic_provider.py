@@ -10,6 +10,7 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from app.providers.base import (
     CircuitBreaker,
     LLMProvider,
+    ProviderQuotaError,
     ProviderRequestError,
     ProviderUpstreamError,
     RawProviderCall,
@@ -72,7 +73,10 @@ class AnthropicProvider(LLMProvider):
             out_tokens = int(getattr(usage, "output_tokens", 0) or 0)
             return ("\n".join(text_parts), in_tokens, out_tokens)
         except anthropic.APIStatusError as exc:
-            if exc.status_code >= 500 or exc.status_code == 429:
+            if exc.status_code == 429:
+                self._breaker.record_failure()
+                raise ProviderQuotaError(f"Anthropic HTTP 429 (quota exceeded): {exc}") from exc
+            if exc.status_code >= 500:
                 self._breaker.record_failure()
                 raise ProviderUpstreamError(f"Anthropic HTTP {exc.status_code}: {exc}") from exc
             raise ProviderRequestError(f"Anthropic HTTP {exc.status_code}: {exc}") from exc
